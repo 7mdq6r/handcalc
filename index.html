@@ -1379,6 +1379,36 @@ setTimeout(function() {
     background: linear-gradient(180deg, #F5D978 0%, #E8BC48 100%);
     font-weight: 900;
   }
+  .game-header-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .round-timer {
+    font-family: 'Cairo', sans-serif;
+    font-size: 13px;
+    color: #F5E6C3;
+    background: linear-gradient(180deg, #0E4A37 0%, #0B3A2C 100%);
+    padding: 8px 14px;
+    border-radius: 100px;
+    border: 1px solid #C8A838;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow:
+      inset 0 1px 0 rgba(245, 230, 195, 0.25),
+      0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+  .round-timer-value {
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.5px;
+    min-width: 42px;
+    text-align: center;
+  }
 
   /* Scoreboard — single unified strip with 4 player columns */
   .scoreboard {
@@ -2925,8 +2955,14 @@ setTimeout(function() {
   <div class="screen" id="screen-game">
     <div class="game-header">
       <div class="game-header-title">الهند</div>
-      <div class="round-counter" id="roundCounter">
-        الجولة <span class="round-counter-num" id="roundNum">1</span> من 9
+      <div class="game-header-pills">
+        <div class="round-timer" id="roundTimer" aria-label="عداد وقت الجولة">
+          <span>الوقت</span>
+          <span class="round-timer-value" id="roundTimerValue" dir="ltr">00:00</span>
+        </div>
+        <div class="round-counter" id="roundCounter">
+          الجولة <span class="round-counter-num" id="roundNum">1</span> من 9
+        </div>
       </div>
     </div>
     <div id="winnerSlot"></div>
@@ -3216,6 +3252,7 @@ const state = {
   inlinePending: { winner: null, type: null, target: null, penalty: null, phase: null },
   lastSavedGameId: null,
   startTime: null,
+  endTime: null,
 };
 
 const HAND_RULES = {
@@ -3426,13 +3463,47 @@ function playMissSound() {
 // Format game duration as "45 دقيقة" or "1 ساعة و 20 دقيقة"
 function formatGameDuration() {
   if (!state.startTime) return '';
-  const elapsed = Date.now() - state.startTime;
+  const elapsed = (state.endTime || Date.now()) - state.startTime;
   const totalMin = Math.max(1, Math.round(elapsed / 60000));
   if (totalMin < 60) return `مدة اللعبة: ${totalMin} دقيقة`;
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   if (m === 0) return `مدة اللعبة: ${h} ساعة`;
   return `مدة اللعبة: ${h} ساعة و ${m} دقيقة`;
+}
+
+/* Live timer — starts at 00:00 when «ابدأ الجولة الأولى» is pressed
+   and counts continuously through all 9 rounds without resetting
+   between rounds, freezing on the final time after round 9.
+   Based on state.startTime/endTime (whole-game duration). */
+let roundTimerInterval = null;
+function formatElapsedTimer(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+function updateRoundTimer() {
+  const el = $('roundTimerValue');
+  if (!el) return;
+  if (!state.startTime) { el.textContent = '00:00'; return; }
+  const until = state.endTime || Date.now();
+  el.textContent = formatElapsedTimer(until - state.startTime);
+}
+function startRoundTimer() {
+  updateRoundTimer();
+  if (roundTimerInterval) return;
+  roundTimerInterval = setInterval(updateRoundTimer, 250);
+}
+function stopRoundTimer() {
+  if (roundTimerInterval) {
+    clearInterval(roundTimerInterval);
+    roundTimerInterval = null;
+  }
+  updateRoundTimer();
 }
 
 // Animate a number in an element counting from old to new value.
@@ -3713,6 +3784,10 @@ $('backBtn').addEventListener('click', async () => {
   }
   else if (id === 'screen-game') {
     if (state.rounds.length === 0) {
+      state.startTime = null;
+      state.endTime = null;
+      stopRoundTimer();
+      clearCurrentState();
       showScreen('screen-home');
       return;
     }
@@ -3720,6 +3795,9 @@ $('backBtn').addEventListener('click', async () => {
     if (ok) {
       state.rounds = [];
       state.lastSavedGameId = null;
+      state.startTime = null;
+      state.endTime = null;
+      stopRoundTimer();
       clearCurrentState(); // user chose to discard — remove saved game
       showScreen('screen-home');
     }
@@ -3755,12 +3833,13 @@ function saveCurrentState() {
   try {
     // Only save if there's an actual game in progress (at least one round
     // or the player entered names and started playing)
-    if (state.rounds.length === 0 && state.screen !== 'play') return;
+    if (state.rounds.length === 0 && state.screen !== 'screen-game') return;
     const toSave = {
       screen: state.screen,
       players: state.players,
       rounds: state.rounds,
       startTime: state.startTime,
+      endTime: state.endTime,
       lastSavedGameId: state.lastSavedGameId,
     };
     localStorage.setItem(STATE_KEY, JSON.stringify(toSave));
@@ -3995,7 +4074,10 @@ $('newGameBtn').addEventListener('click', async () => {
   if (!ok) return;
   state.rounds = [];
   state.lastSavedGameId = null;
+  state.startTime = Date.now();
+  state.endTime = null;
   renderGame();
+  saveCurrentState();
 });
 
 /* ═══════════════════ Share ═══════════════════ */
@@ -4327,9 +4409,11 @@ $('startGameBtn').addEventListener('click', () => {
     if (!state.players[i]) state.players[i] = labels[i];
   }
   state.startTime = Date.now();
+  state.endTime = null;
   vibrate('medium');
   renderGame();
   showScreen('screen-game');
+  startRoundTimer();
 });
 
 /* ═══════════════════ Game render ═══════════════════ */
@@ -4572,6 +4656,17 @@ function renderGame() {
     `;
   }
 
+  // Live timer counts continuously from round 1 through round 9:
+  // freeze on the final time at game over; otherwise keep counting.
+  // (Undoing the final round clears endTime in the undo handler.)
+  if (isGameOver) {
+    if (state.startTime && !state.endTime) state.endTime = Date.now();
+    stopRoundTimer();
+  } else {
+    if (state.startTime) startRoundTimer();
+    else updateRoundTimer();
+  }
+
   const counter = $('roundCounter');
   if (isGameOver) {
     counter.textContent = 'اللعبة انتهت';
@@ -4736,6 +4831,13 @@ $('undoBtn').addEventListener('click', async () => {
     }
   } else {
     state.rounds.pop();
+    // Timer counts continuously from round 1: undoing a round does
+    // not reset it. If the game had ended (timer frozen), resume
+    // from the frozen value by shifting startTime past the pause.
+    if (state.endTime && state.startTime) {
+      state.startTime += Date.now() - state.endTime;
+    }
+    state.endTime = null;
   }
 
   // Clear any saved game ID (since we just modified the game state)
@@ -5033,7 +5135,7 @@ function commitInlineRound() {
       if (carried.adjustments.length > 0) newRound.adjustments = carried.adjustments;
     }
     state.rounds.push(newRound);
-    // Haptic: stronger pattern when this push ends the whole game
+      // Haptic: stronger pattern when this push ends the whole game
     vibrate(realRoundsCount() >= HAND_MAX_ROUNDS ? 'success' : 'medium');
   }
   resetInline();
@@ -5082,12 +5184,17 @@ document.addEventListener('touchstart', () => {}, { passive: true });
   try {
     const saved = loadCurrentState();
     if (!saved) return;
-    // Only resume if there's actual game progress (players + rounds)
-    if (!saved.players || !saved.rounds || saved.rounds.length === 0) return;
+    // Resume a game in progress, including round 1 before any score is
+    // recorded, so the live timer keeps counting across a refresh.
+    if (!saved.players || !saved.rounds) return;
+    if (saved.rounds.length === 0 && saved.screen !== 'screen-game') return;
 
     state.players = saved.players;
     state.rounds = saved.rounds;
     state.startTime = saved.startTime || Date.now();
+    state.endTime = saved.endTime || null;
+    // Timer is based on startTime, so a refresh keeps counting
+    // continuously from the start of round 1.
     state.lastSavedGameId = saved.lastSavedGameId || null;
 
     // Jump to the game screen with restored state
