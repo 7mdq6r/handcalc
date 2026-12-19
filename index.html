@@ -2503,6 +2503,125 @@ setTimeout(function() {
     line-height: 1.55;
   }
 
+
+  /* ═══════════ Round 8 warning — «الدور قبل الأخير» ═══════════ */
+  .round8-warning {
+    width: 100%;
+    max-width: 380px;
+    background: var(--bg);
+    border: 1px solid var(--gold);
+    border-radius: 30px;
+    padding: 34px 26px 28px;
+    text-align: center;
+    box-shadow: var(--shadow-3);
+    animation: dialogIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .round8-warning-icon {
+    width: 168px;
+    height: 168px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(235,199,106,0.38) 0%, rgba(235,199,106,0.16) 62%, rgba(235,199,106,0) 72%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .round8-warning-icon svg { width: 128px; height: 116px; display: block; }
+  .round8-warning-label {
+    font-family: 'Cairo', sans-serif;
+    font-size: 21px;
+    font-weight: 900;
+    color: #C1272D;
+    line-height: 1.2;
+  }
+  .round8-warning-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 10px auto 4px;
+    color: var(--gold);
+    font-size: 11px;
+  }
+  .round8-warning-divider::before,
+  .round8-warning-divider::after {
+    content: '';
+    width: 52px;
+    height: 1.5px;
+    background: var(--gold);
+    border-radius: 2px;
+  }
+  .round8-warning-title {
+    font-family: 'Cairo', sans-serif;
+    font-size: 52px;
+    font-weight: 900;
+    color: var(--text);
+    line-height: 1.25;
+    margin: 2px 0 12px;
+  }
+  .round8-warning-pill {
+    display: block;
+    background: linear-gradient(180deg, #D32F2F, #B71C1C);
+    color: #FFF8E7;
+    font-family: 'Cairo', sans-serif;
+    font-size: 25px;
+    font-weight: 900;
+    line-height: 1.5;
+    border: 1.5px solid var(--gold-light);
+    border-radius: 100px;
+    padding: 7px 16px 10px;
+    box-shadow: 0 8px 20px rgba(183, 28, 28, 0.32);
+  }
+  .round8-warning-sub {
+    font-family: 'Cairo', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-mute);
+    margin: 16px 0 12px;
+  }
+  .round8-warning-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 13px;
+    direction: ltr;
+    margin-bottom: 22px;
+  }
+  .round8-warning-dots span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--green-hi);
+  }
+  .round8-warning-dots span.current {
+    width: 17px;
+    height: 17px;
+    background: radial-gradient(circle, #C1272D 0 32%, #FFF8E7 36% 52%, #C1272D 56% 100%);
+  }
+  .round8-warning-dots span.remaining {
+    background: transparent;
+    border: 2px solid var(--text-dim);
+    width: 9px;
+    height: 9px;
+  }
+  .round8-warning-btn {
+    width: 100%;
+    border: 1.5px solid var(--gold-light);
+    border-radius: 100px;
+    background: linear-gradient(180deg, var(--green-hi), var(--green));
+    color: #FFF8E7;
+    font-family: 'Cairo', sans-serif;
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.5;
+    padding: 10px 20px 13px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 10px 24px rgba(8, 47, 35, 0.35);
+    transition: transform 0.15s ease;
+  }
+  .round8-warning-btn:active { transform: scale(0.97); }
+
   /* ═══════════════════ Modal overlay ═══════════════════ */
   .modal-overlay {
     position: fixed;
@@ -3026,6 +3145,31 @@ setTimeout(function() {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
       <span>تراجع وحاول مرة ثانية</span>
     </button>
+  </div>
+</div>
+
+
+<!-- Round 8 warning — shown once after round 7 is recorded: «الدور قبل الأخير» -->
+<div class="dialog-overlay" id="round8Warning" role="alertdialog" aria-modal="true" aria-labelledby="round8WarningTitle">
+  <div class="round8-warning">
+    <div class="round8-warning-icon" aria-hidden="true">
+      <svg viewBox="0 0 200 180">
+        <path d="M100 16 L182 158 Q186 166 177 166 L23 166 Q14 166 18 158 Z"
+              fill="#FFC400" stroke="#B71C1C" stroke-width="15"
+              stroke-linejoin="round" stroke-linecap="round"/>
+        <rect x="91" y="70" width="18" height="48" rx="9" fill="#7F1010"/>
+        <circle cx="100" cy="140" r="10.5" fill="#7F1010"/>
+      </svg>
+    </div>
+    <div class="round8-warning-label">تنبيه</div>
+    <div class="round8-warning-divider" aria-hidden="true">◆</div>
+    <div class="round8-warning-title" id="round8WarningTitle">الدور الثامن</div>
+    <div class="round8-warning-pill">( الدور قبل الأخير )</div>
+    <div class="round8-warning-sub">ركّز زين، قربت النهاية</div>
+    <div class="round8-warning-dots" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="current"></span><span class="remaining"></span>
+    </div>
+    <button class="round8-warning-btn" id="round8WarningBtn">فهمت، أكمل</button>
   </div>
 </div>
 
@@ -3554,6 +3698,23 @@ $('missDialogUndo').addEventListener('click', () => {
 $('missDialog').addEventListener('click', e => {
   // Tap outside the dialog box also closes it (same as pressing undo)
   if (e.target === $('missDialog')) hideMissModal();
+});
+
+
+// Round 8 warning — «الدور قبل الأخير», shown after round 7 is recorded
+function showRound8Warning() {
+  $('round8Warning').classList.add('active');
+  setTimeout(() => vibrate('heavy'), 150);
+}
+function hideRound8Warning() {
+  $('round8Warning').classList.remove('active');
+}
+$('round8WarningBtn').addEventListener('click', () => {
+  vibrate('light');
+  hideRound8Warning();
+});
+$('round8Warning').addEventListener('click', e => {
+  if (e.target === $('round8Warning')) hideRound8Warning();
 });
 
 // ═══════════════════ Name-edit modal (long-press a player card) ═══════════════════
@@ -5071,6 +5232,7 @@ function commitInlineRoundLastRound() {
 
 function commitInlineRound() {
   const ip = state.inlinePending;
+  let justRecordedRound7 = false;
   if (ip.type === 'ريوس') {
     if (ip.penalty === null) return;
     if (state.rounds.length === 0 || state.rounds[state.rounds.length - 1].isRiosOnly) {
@@ -5135,11 +5297,13 @@ function commitInlineRound() {
       if (carried.adjustments.length > 0) newRound.adjustments = carried.adjustments;
     }
     state.rounds.push(newRound);
+    justRecordedRound7 = realRoundsCount() === 7;
       // Haptic: stronger pattern when this push ends the whole game
     vibrate(realRoundsCount() >= HAND_MAX_ROUNDS ? 'success' : 'medium');
   }
   resetInline();
   renderGame();
+  if (justRecordedRound7) showRound8Warning();
 }
 
 
