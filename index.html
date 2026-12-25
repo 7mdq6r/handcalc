@@ -13,7 +13,7 @@
      IMPORTANT: bump OTA_HTML_VERSION on every deploy for this to work.
 -->
 <script>
-const OTA_HTML_VERSION = 29;
+const OTA_HTML_VERSION = 30;
 
 (function otaInstantUpdate() {
   // Guard against reload loops: after we swap once in this session, don't retry
@@ -2260,6 +2260,30 @@ setTimeout(function() {
     font-variant-numeric: tabular-nums;
   }
   .rt-row + .rt-row { border-top: 1px solid var(--border-lo); }
+  .rt-row.editable { cursor: pointer; }
+  .rt-row.editable:active { background: rgba(212, 169, 48, 0.14); }
+  .rt-edit-hint {
+    font-family: 'Cairo', sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--gold);
+    text-align: center;
+    padding: 0 0 8px;
+    opacity: 0.85;
+  }
+  /* Round edit dialog — reuses the inline picker's choice buttons */
+  .round-edit-dialog { max-width: 360px; width: calc(100vw - 48px); }
+  .round-edit-dialog .choice-grid { margin-bottom: 4px; }
+  .round-edit-note {
+    font-family: 'Cairo', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-2, var(--text));
+    opacity: 0.75;
+    text-align: center;
+    margin: 2px 0 14px;
+    line-height: 1.6;
+  }
   .rt-row.rios { background: rgba(166, 59, 47, 0.05); }
   /* Highlighted rounds — same subtle background as the header row */
   .rt-row[data-round-num="3"],
@@ -3173,6 +3197,21 @@ setTimeout(function() {
   </div>
 </div>
 
+<!-- Round edit dialog — tap a recorded round row in the scorecard to fix it -->
+<div class="dialog-overlay" id="roundEditDialog">
+  <div class="dialog round-edit-dialog">
+    <div class="dialog-icon name-edit-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+    </div>
+    <h3 class="dialog-title" id="roundEditTitle">تعديل الجولة</h3>
+    <div class="round-edit-note" id="roundEditNote"></div>
+    <div id="roundEditBody"></div>
+    <div class="dialog-actions">
+      <button class="btn-cancel" id="roundEditCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <!-- Name edit modal — long-press a player card during play to open this -->
 <div class="dialog-overlay" id="nameEditDialog">
   <div class="dialog name-edit-dialog">
@@ -3748,6 +3787,131 @@ $('nameEditInput').addEventListener('keydown', (e) => {
 });
 $('nameEditDialog').addEventListener('click', e => {
   if (e.target === $('nameEditDialog')) closeNameEditor();
+});
+
+// ═══════════════════ Round edit (tap a recorded round row) ═══════════════════
+// Three quick steps, same choices as the normal entry flow:
+// 1) نوع الهند  2) الفائز  3) المستهدف — then scores are rebuilt from
+// HAND_RULES and the row's rios / ±100 adjustments are kept untouched.
+let roundEditing = null; // { idx, type, winner, phase }
+
+function roundEditRoundNum(idx) {
+  let n = 0;
+  for (let i = 0; i <= idx && i < state.rounds.length; i++) {
+    if (!state.rounds[i].isRiosOnly) n++;
+  }
+  return n;
+}
+
+function openRoundEditor(idx) {
+  const r = state.rounds[idx];
+  if (!r || r.isRiosOnly) return;
+  roundEditing = { idx, type: null, winner: null, phase: 'pickWinner' };
+  $('roundEditTitle').textContent = 'تعديل الجولة ' + toArabicDigits(roundEditRoundNum(idx));
+  renderRoundEditBody();
+  $('roundEditDialog').classList.add('active');
+  vibrate('light');
+}
+function closeRoundEditor() {
+  $('roundEditDialog').classList.remove('active');
+  roundEditing = null;
+}
+
+function renderRoundEditBody() {
+  const re = roundEditing;
+  if (!re) return;
+  const body = $('roundEditBody');
+  const note = $('roundEditNote');
+  const r = state.rounds[re.idx];
+
+  if (re.phase === 'pickWinner') {
+    note.textContent = 'من اللاعب الفائز في هذي الجولة؟';
+    body.innerHTML = `<div class="choice-grid">${
+      state.players.map((p, i) => `<button class="choice-btn" data-replayer="${i}"><span>${escapeHtml(p)}</span></button>`).join('')
+    }</div>`;
+    body.querySelectorAll('[data-replayer]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        re.winner = +btn.dataset.replayer;
+        re.phase = 'pickType';
+        vibrate('light');
+        renderRoundEditBody();
+      });
+    });
+  } else if (re.phase === 'pickType') {
+    note.textContent = 'نوع الهند الحالي: ' + r.type + ' — اختر نوع الهند الصحيح';
+    body.innerHTML = `<div class="choice-grid">${
+      TYPE_ORDER.map((t, i) => {
+        const spanClass = (i === TYPE_ORDER.length - 1 && TYPE_ORDER.length % 2 === 1) ? ' span-2' : '';
+        return `<button class="choice-btn${spanClass}" data-retype="${t}"><span>${t}</span></button>`;
+      }).join('')
+    }</div>`;
+    body.querySelectorAll('[data-retype]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        re.type = btn.dataset.retype;
+        re.phase = 'pickTarget';
+        vibrate('light');
+        renderRoundEditBody();
+      });
+    });
+  } else if (re.phase === 'pickTarget') {
+    note.textContent = 'من اللاعب المستهدف؟ (اضغط اسم الفائز للإلغاء)';
+    body.innerHTML = `<div class="choice-grid">${
+      state.players.map((p, i) => `<button class="choice-btn" data-replayer="${i}"><span>${escapeHtml(p)}</span></button>`).join('')
+    }</div>`;
+    body.querySelectorAll('[data-replayer]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const chosen = +btn.dataset.replayer;
+        if (chosen === re.winner) { closeRoundEditor(); return; }
+        applyRoundEdit(chosen);
+      });
+    });
+  }
+}
+
+async function applyRoundEdit(targetIdx) {
+  const re = roundEditing;
+  if (!re) return;
+  const r = state.rounds[re.idx];
+  const rule = HAND_RULES[re.type];
+  const scores = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    scores[i] = (i === re.winner) ? rule.winner :
+                 (i === targetIdx) ? rule.target : rule.others;
+  }
+
+  // Same last-round safety as a fresh entry: if this edit touches the
+  // final round, the declared winner must still finish strictly first.
+  const isFinalRound = re.idx === state.rounds.length - 1 && realRoundsCount() >= HAND_MAX_ROUNDS;
+  if (isFinalRound) {
+    const totals = [0, 0, 0, 0];
+    state.rounds.forEach((rr, i) => {
+      const sc = (i === re.idx) ? scores : rr.scores;
+      sc.forEach((s, j) => totals[j] += s);
+      if (rr.rios) rr.rios.forEach(rx => totals[rx.playerIdx] += rx.penalty);
+      if (rr.adjustments) rr.adjustments.forEach(adj => totals[adj.playerIdx] += adj.amount);
+    });
+    const minVal = Math.min(...totals);
+    const tiedCount = totals.filter(t => t === minVal).length;
+    if (totals[re.winner] !== minVal || tiedCount > 1) {
+      closeRoundEditor();
+      showMissModal(state.players[re.winner]);
+      return;
+    }
+  }
+
+  r.type = re.type;
+  r.winner = re.winner;
+  r.target = targetIdx;
+  r.scores = scores;
+  state.lastSavedGameId = null;
+  vibrate('medium');
+  closeRoundEditor();
+  renderGame();
+}
+
+$('roundEditCancel').addEventListener('click', closeRoundEditor);
+$('roundEditDialog').addEventListener('click', e => {
+  if (e.target === $('roundEditDialog')) closeRoundEditor();
 });
 $('confirmDialog').addEventListener('click', e => {
   if (e.target === $('confirmDialog')) {
@@ -4909,7 +5073,7 @@ function renderGame() {
         : `<span class="rt-round-num">${toArabicDigits(realRoundCounter)}</span>`;
 
       html += `
-        <div class="rt-row${hasRios ? ' rios' : ''}" data-round-num="${r.isRiosOnly ? '' : realRoundCounter}">
+        <div class="rt-row${hasRios ? ' rios' : ''}${r.isRiosOnly ? '' : ' editable'}" data-round-idx="${idx}" data-round-num="${r.isRiosOnly ? '' : realRoundCounter}">
           <div class="rt-round-label">
             ${roundNumHtml}
             <span class="rt-round-type">${typeLabel}</span>
@@ -4920,7 +5084,17 @@ function renderGame() {
     });
 
     table.innerHTML = html;
+    // Tap any recorded round row to edit it (winner / type / target)
+    table.querySelectorAll('.rt-row.editable').forEach(row => {
+      row.addEventListener('click', () => openRoundEditor(+row.dataset.roundIdx));
+    });
     list.appendChild(table);
+    if (state.rounds.some(r => !r.isRiosOnly)) {
+      const hint = document.createElement('div');
+      hint.className = 'rt-edit-hint';
+      hint.textContent = 'اضغط على أي جولة لتعديلها';
+      list.appendChild(hint);
+    }
   }
 
   $('undoBtn').disabled = state.rounds.length === 0 && !(state.inlinePending && state.inlinePending.phase !== null);
