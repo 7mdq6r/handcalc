@@ -13,7 +13,7 @@
      IMPORTANT: bump OTA_HTML_VERSION on every deploy for this to work.
 -->
 <script>
-const OTA_HTML_VERSION = 30;
+const OTA_HTML_VERSION = 31;
 
 (function otaInstantUpdate() {
   // Guard against reload loops: after we swap once in this session, don't retry
@@ -1600,6 +1600,31 @@ setTimeout(function() {
     -webkit-text-stroke: 0.15px currentColor;
   }
   [data-theme="light"] .player-card-name { color: var(--green-deep); }
+
+  /* Top block of the card: optional خباصنا badge stacked above the name.
+     Keeping badge+name in one block keeps the name hugging the top and the
+     score hugging the bottom (space-between), so the score row stays aligned
+     across all four cards whether the badge is present or not. */
+  .player-card-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+  }
+  /* خباصنا — most-frequent last place. Hamad's spec: red text on black. */
+  .player-card-khabbas {
+    background: #000;
+    color: #FF453A;
+    font-family: 'Cairo', sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 8px 4px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
 
   .player-card-score {
     font-family: 'Cairo', sans-serif;
@@ -4795,6 +4820,44 @@ function computeRanks() {
   return { shanabIdx, xabbasIdx };
 }
 
+/* How many rounds each player ended as خباص (last place = highest running
+   total). Replays state.rounds with the EXACT same accumulation and
+   stickiness rules as computeRanks() — scores + rios + adjustments, the
+   current خباص keeps the title on a tie for max, and a round where everyone
+   is tied awards no last place. Pure function of state.rounds, so any round
+   add/edit/delete or new game is reflected on the next render. */
+function computeLastPlaceCounts() {
+  const counts = [0, 0, 0, 0];
+  const running = [0, 0, 0, 0];
+  let xabbasIdx = -1;  // last place (highest score)
+
+  state.rounds.forEach(r => {
+    r.scores.forEach((s, i) => running[i] += s);
+    if (r.rios) r.rios.forEach(rx => running[rx.playerIdx] += rx.penalty);
+    if (r.adjustments) r.adjustments.forEach(adj => running[adj.playerIdx] += adj.amount);
+
+    const minS = Math.min(...running);
+    const maxS = Math.max(...running);
+
+    // If everyone is tied, no clear last place exists for this round
+    if (minS === maxS) {
+      xabbasIdx = -1;
+      return;
+    }
+
+    // Keep current خباص if they're still tied for max; otherwise, new خباص
+    if (xabbasIdx !== -1 && running[xabbasIdx] === maxS) {
+      // keep
+    } else {
+      xabbasIdx = running.indexOf(maxS);
+    }
+
+    counts[xabbasIdx]++;
+  });
+
+  return counts;
+}
+
 /* Number of "real" rounds played — excludes standalone ريوس placeholders. */
 function realRoundsCount() {
   return state.rounds.filter(r => !r.isRiosOnly).length;
@@ -4839,6 +4902,10 @@ function renderGame() {
   const ranks = hasRounds ? computeRanks() : { shanabIdx: -1, xabbasIdx: -1 };
   const firstIdx = ranks.shanabIdx;
   const lastIdx  = ranks.xabbasIdx;
+  // خباصنا badge: the player who has ended the most rounds in last place
+  // (ties for the highest count all get the badge; none before any round).
+  const lastCounts = hasRounds ? computeLastPlaceCounts() : [0, 0, 0, 0];
+  const maxLastCount = Math.max(...lastCounts);
   const isLastRound = roundsPlayed === HAND_MAX_ROUNDS - 1;
 
   // Adaptive font size: scale down when numbers get long
@@ -4891,8 +4958,12 @@ function renderGame() {
     // Only include the rank slot when there's a role label (picker active),
     // so the card hugs the name on top and score on bottom in normal mode.
     const rankHtml = roleLabel ? `<div class="player-card-rank">${rankLabel}</div>` : '';
+    // خباصنا badge sits above the name, inside a top block with it, so the
+    // score stays bottom-anchored and aligned with the other cards.
+    const khabbasHtml = (maxLastCount > 0 && lastCounts[i] === maxLastCount)
+      ? `<div class="player-card-khabbas">خباصنا</div>` : '';
     card.innerHTML = `
-      <div class="player-card-name">${escapeHtml(name)}</div>
+      <div class="player-card-top">${khabbasHtml}<div class="player-card-name">${escapeHtml(name)}</div></div>
       ${rankHtml}
       <div class="player-card-score" data-total="${t}">${fmtScore(t)}</div>
     `;
